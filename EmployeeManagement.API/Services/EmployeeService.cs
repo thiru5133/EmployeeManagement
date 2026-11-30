@@ -7,17 +7,10 @@ namespace EmployeeManagement.API.Services
     /// <summary>
     /// Concrete implementation of IEmployeeService.
     ///
-    /// Day 8 — Repository Pattern refactor:
-    ///   EmployeeService no longer imports AppDbContext or EF Core.
-    ///   All data access is delegated to IEmployeeRepository.
-    ///
-    ///   This means:
-    ///     ✅ Service tests can mock IEmployeeRepository — no DB needed
-    ///     ✅ Swapping DB provider only requires changing the repository
-    ///     ✅ The service stays focused on business logic, not SQL plumbing
-    ///
-    /// DI Lifetime: Scoped — one instance per HTTP request.
-    /// IEmployeeRepository is also Scoped, so no captive dependency.
+    /// Day 10 — Table split update:
+    ///   CreateAsync / UpdateAsync now also persist an EmployeeDetails row.
+    ///   The mapper (MapToDto) flattens both rows into one DTO so the API
+    ///   surface is unchanged for callers.
     /// </summary>
     public class EmployeeService : IEmployeeService
     {
@@ -43,7 +36,7 @@ namespace EmployeeManagement.API.Services
             return list.Select(MapToDto);
         }
 
-        // ── GET PAGED (Day 9) ────────────────────────────────────────────────────
+        // ── GET PAGED ────────────────────────────────────────────────────────────
         public async Task<PagedResult<EmployeeResponseDto>> GetPagedAsync(EmployeeQueryParameters parameters)
         {
             _logger.LogInformation("Fetching paged employees. Page={Page}, Size={Size}, Dept={Dept}, Term={Term}",
@@ -87,8 +80,15 @@ namespace EmployeeManagement.API.Services
                 Name       = dto.Name,
                 Email      = dto.Email,
                 Department = dto.Department,
-                Salary     = dto.Salary,
-                JoiningDate = dto.JoiningDate
+                // Seed the 1-to-1 Details row inline; EF will insert both rows
+                // in the same SaveChanges call and wire the FK automatically.
+                Details = new EmployeeDetails
+                {
+                    Salary      = dto.Salary,
+                    JoiningDate = dto.JoiningDate,
+                    PhoneNumber = dto.PhoneNumber,
+                    Address     = dto.Address
+                }
             };
 
             var created = await _repository.AddAsync(employee);
@@ -102,8 +102,7 @@ namespace EmployeeManagement.API.Services
         {
             _logger.LogInformation("Updating employee with ID {Id}.", id);
 
-            // We need a tracked entity for EF to detect changes, so fetch with FindAsync
-            // Note: cannot use repository's AsNoTracking version here
+            // GetTrackedByIdAsync now Includes Details, so both rows are tracked.
             var employee = await _repository.GetTrackedByIdAsync(id);
 
             if (employee is null)
@@ -112,11 +111,21 @@ namespace EmployeeManagement.API.Services
                 return false;
             }
 
+            // Update core fields
             employee.Name       = dto.Name;
             employee.Email      = dto.Email;
             employee.Department = dto.Department;
-            employee.Salary     = dto.Salary;
-            employee.JoiningDate = dto.JoiningDate;
+
+            // Update extended details — create the row if it doesn't exist yet
+            if (employee.Details is null)
+            {
+                employee.Details = new EmployeeDetails { EmployeeId = id };
+            }
+
+            employee.Details.Salary      = dto.Salary;
+            employee.Details.JoiningDate = dto.JoiningDate;
+            employee.Details.PhoneNumber = dto.PhoneNumber;
+            employee.Details.Address     = dto.Address;
 
             await _repository.UpdateAsync(employee);
 
@@ -137,6 +146,7 @@ namespace EmployeeManagement.API.Services
                 return false;
             }
 
+            // Cascade delete configured in DbContext removes EmployeeDetails too.
             await _repository.DeleteAsync(employee);
 
             _logger.LogInformation("Employee {Id} deleted successfully.", id);
@@ -144,14 +154,20 @@ namespace EmployeeManagement.API.Services
         }
 
         // ── MAPPER ──────────────────────────────────────────────────────────────
+        /// <summary>
+        /// Flattens Employee + EmployeeDetails into a single response DTO.
+        /// Details may be null for legacy rows that pre-date the table split.
+        /// </summary>
         private static EmployeeResponseDto MapToDto(Employee e) => new()
         {
-            Id         = e.Id,
-            Name       = e.Name,
-            Email      = e.Email,
-            Department = e.Department,
-            Salary     = e.Salary,
-            JoiningDate = e.JoiningDate
+            Id          = e.Id,
+            Name        = e.Name,
+            Email       = e.Email,
+            Department  = e.Department,
+            Salary      = e.Details?.Salary ?? 0,
+            JoiningDate = e.Details?.JoiningDate ?? default,
+            PhoneNumber = e.Details?.PhoneNumber,
+            Address     = e.Details?.Address
         };
     }
 }

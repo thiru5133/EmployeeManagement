@@ -10,6 +10,7 @@ namespace EmployeeManagement.API.Data
         }
 
         public DbSet<Employee> Employees { get; set; } = null!;
+        public DbSet<EmployeeDetails> EmployeeDetails { get; set; } = null!;
         public DbSet<Department> Departments { get; set; } = null!;
         public DbSet<User> Users { get; set; } = null!;
 
@@ -17,12 +18,25 @@ namespace EmployeeManagement.API.Data
         {
             base.OnModelCreating(modelBuilder);
 
+            // ── Employee → Department (1-to-many) ───────────────────────────────
             // Day 9: Fluent API relationship configuration
             modelBuilder.Entity<Employee>()
                 .HasOne(e => e.DepartmentEntity)
                 .WithMany(d => d.Employees)
                 .HasForeignKey(e => e.DepartmentId)
                 .OnDelete(DeleteBehavior.SetNull);
+
+            // ── Employee → EmployeeDetails (1-to-1, shared PK) ─────────────────
+            // Day 10: Vertical table split.
+            //   • HasOne / WithOne declares the navigation on both sides.
+            //   • HasForeignKey<EmployeeDetails> tells EF the FK lives on the
+            //     "details" side (EmployeeDetails.EmployeeId).
+            //   • OnDelete Cascade: deleting an Employee also removes its Details.
+            modelBuilder.Entity<Employee>()
+                .HasOne(e => e.Details)
+                .WithOne(d => d.Employee)
+                .HasForeignKey<EmployeeDetails>(d => d.EmployeeId)
+                .OnDelete(DeleteBehavior.Cascade);
 
             // Seed initial departments
             modelBuilder.Entity<Department>().HasData(

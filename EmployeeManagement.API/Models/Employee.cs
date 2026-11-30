@@ -4,13 +4,16 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace EmployeeManagement.API.Models
 {
     /// <summary>
-    /// Employee domain entity.
+    /// Core employee identity record — kept intentionally lean.
     ///
-    /// Day 8 — EF Core annotations:
-    ///   [Key]        → marks primary key (EF infers this for 'Id', but explicit is clearer)
-    ///   [Required]   → maps to NOT NULL at the database level
-    ///   [MaxLength]  → maps to NVARCHAR(n) instead of NVARCHAR(MAX) — better performance + index support
-    ///   [Column]     → customise column type (e.g. DECIMAL precision for Salary)
+    /// Day 10 — Table split (vertical partitioning):
+    ///   Salary, JoiningDate, and other extended fields have been moved to
+    ///   EmployeeDetails, which shares the same primary key (1-to-1).
+    ///
+    ///   Keeping core identity columns here means:
+    ///     ✅ Smaller row size → more rows fit per data page → faster scans
+    ///     ✅ Hot columns (Name, Email) stay separate from cold columns (Address)
+    ///     ✅ The extended table can grow without touching this schema
     /// </summary>
     public class Employee
     {
@@ -25,19 +28,19 @@ namespace EmployeeManagement.API.Models
         [MaxLength(200)]
         public string Email { get; set; } = string.Empty;
 
+        // Legacy string column kept for backward compatibility — the canonical
+        // department is DepartmentEntity (FK below).
         [Required]
         [MaxLength(50)]
         public string Department { get; set; } = string.Empty;
-
-        [Column(TypeName = "decimal(18,2)")]
-        public decimal Salary { get; set; }
-
-        public DateTime JoiningDate { get; set; }
 
         // Day 9 — Relationship: 1 Department to Many Employees
         public int? DepartmentId { get; set; }
 
         [ForeignKey(nameof(DepartmentId))]
         public Department? DepartmentEntity { get; set; }
+
+        // Day 10 — 1-to-1 navigation to extended details
+        public EmployeeDetails? Details { get; set; }
     }
 }

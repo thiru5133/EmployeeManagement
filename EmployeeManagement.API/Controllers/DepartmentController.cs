@@ -34,8 +34,9 @@ namespace EmployeeManagement.API.Controllers
             _logger.LogInformation("Fetching departments with eager-loaded employees.");
 
             var departments = await _context.Departments
-                .Include(d => d.Employees) // Eager loading relationship
-                .AsNoTracking()            // Read-only query optimization
+                .Include(d => d.Employees)             // Eager loading relationship
+                    .ThenInclude(e => e.Details)        // Also load extended details
+                .AsNoTracking()                        // Read-only query optimization
                 .ToListAsync();
 
             var dtos = departments.Select(d => new DepartmentResponseDto
@@ -50,8 +51,8 @@ namespace EmployeeManagement.API.Controllers
                     Name        = e.Name,
                     Email       = e.Email,
                     Department  = e.Department,
-                    Salary      = e.Salary,
-                    JoiningDate = e.JoiningDate
+                    Salary      = e.Details?.Salary ?? 0,
+                    JoiningDate = e.Details?.JoiningDate ?? default
                 })
             });
 
@@ -66,6 +67,7 @@ namespace EmployeeManagement.API.Controllers
         {
             var dept = await _context.Departments
                 .Include(d => d.Employees)
+                    .ThenInclude(e => e.Details)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(d => d.Id == id);
 
@@ -84,8 +86,8 @@ namespace EmployeeManagement.API.Controllers
                     Name        = e.Name,
                     Email       = e.Email,
                     Department  = e.Department,
-                    Salary      = e.Salary,
-                    JoiningDate = e.JoiningDate
+                    Salary      = e.Details?.Salary ?? 0,
+                    JoiningDate = e.Details?.JoiningDate ?? default
                 })
             });
         }

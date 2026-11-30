@@ -8,12 +8,9 @@ namespace EmployeeManagement.API.Repositories
     /// <summary>
     /// EF Core implementation of IEmployeeRepository.
     ///
-    /// Day 8 — Repository Pattern:
-    ///   All direct DbContext calls are centralised here. The service layer
-    ///   no longer knows about EF Core at all — it only calls this interface.
-    ///
-    ///   Registered as SCOPED in DI (same lifetime as AppDbContext) to avoid
-    ///   captive-dependency issues.
+    /// Day 10 — Table split update:
+    ///   All queries now Include(e => e.Details) so the extended information
+    ///   from EmployeeDetails is loaded alongside the core Employee row.
     /// </summary>
     public class EmployeeRepository : IEmployeeRepository
     {
@@ -28,16 +25,18 @@ namespace EmployeeManagement.API.Repositories
         public async Task<IEnumerable<Employee>> GetAllAsync()
         {
             return await _context.Employees
-                .Include(e => e.DepartmentEntity) // Eager loading relationship
-                .AsNoTracking()                   // read-only → no change-tracking overhead
+                .Include(e => e.DepartmentEntity) // Eager-load department
+                .Include(e => e.Details)           // Eager-load extended details
+                .AsNoTracking()
                 .ToListAsync();
         }
 
-        // ── GET PAGED (Day 9) ────────────────────────────────────────────────────
+        // ── GET PAGED ────────────────────────────────────────────────────────────
         public async Task<PagedResult<Employee>> GetPagedAsync(EmployeeQueryParameters parameters)
         {
             var query = _context.Employees
-                .Include(e => e.DepartmentEntity) // Eager loading
+                .Include(e => e.DepartmentEntity)
+                .Include(e => e.Details)
                 .AsNoTracking();
 
             // 1. Filtering
@@ -60,8 +59,8 @@ namespace EmployeeManagement.API.Repositories
             // 3. Sorting
             query = parameters.SortBy?.ToLowerInvariant() switch
             {
-                "salary"      => parameters.IsDescending ? query.OrderByDescending(e => e.Salary) : query.OrderBy(e => e.Salary),
-                "joiningdate" => parameters.IsDescending ? query.OrderByDescending(e => e.JoiningDate) : query.OrderBy(e => e.JoiningDate),
+                "salary"      => parameters.IsDescending ? query.OrderByDescending(e => e.Details!.Salary) : query.OrderBy(e => e.Details!.Salary),
+                "joiningdate" => parameters.IsDescending ? query.OrderByDescending(e => e.Details!.JoiningDate) : query.OrderBy(e => e.Details!.JoiningDate),
                 "department"  => parameters.IsDescending ? query.OrderByDescending(e => e.Department) : query.OrderBy(e => e.Department),
                 _             => parameters.IsDescending ? query.OrderByDescending(e => e.Name) : query.OrderBy(e => e.Name)
             };
@@ -85,6 +84,7 @@ namespace EmployeeManagement.API.Repositories
         public async Task<Employee?> GetByIdAsync(int id)
         {
             return await _context.Employees
+                .Include(e => e.Details)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(e => e.Id == id);
         }
@@ -121,9 +121,10 @@ namespace EmployeeManagement.API.Repositories
         // ── GET TRACKED ──────────────────────────────────────────────────────────
         public async Task<Employee?> GetTrackedByIdAsync(int id)
         {
-            // FindAsync checks the local cache first, then hits the DB.
-            // Does NOT use AsNoTracking, so EF detects property changes.
-            return await _context.Employees.FindAsync(id);
+            // Include Details so the navigation is tracked — required for update.
+            return await _context.Employees
+                .Include(e => e.Details)
+                .FirstOrDefaultAsync(e => e.Id == id);
         }
     }
 }

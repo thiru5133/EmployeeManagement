@@ -13,6 +13,15 @@ var builder = WebApplication.CreateBuilder(args);
 // ─── Service Registration (DI Container) ────────────────────────────────────
 builder.Services.AddControllers();
 
+// CORS — allow Swagger UI and any local frontend to call the API
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowAll", policy =>
+        policy.AllowAnyOrigin()
+              .AllowAnyMethod()
+              .AllowAnyHeader());
+});
+
 // EF Core — Scoped by default (one DbContext per HTTP request)
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(
@@ -107,7 +116,13 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
+// Only redirect to HTTPS when running the https profile (not http-only dev profile)
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
+
+app.UseCors("AllowAll");
 
 // Day 10: Authentication MUST come before Authorization!
 app.UseAuthentication();
