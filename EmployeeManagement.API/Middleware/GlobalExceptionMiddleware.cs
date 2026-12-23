@@ -23,6 +23,11 @@ namespace EmployeeManagement.API.Middleware
     /// </summary>
     public class GlobalExceptionMiddleware
     {
+        private static readonly JsonSerializerOptions ProblemDetailsJsonOptions = new()
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        };
+
         private readonly RequestDelegate _next;
         private readonly ILogger<GlobalExceptionMiddleware> _logger;
 
@@ -87,10 +92,7 @@ namespace EmployeeManagement.API.Middleware
                 instance = context.Request.Path.Value
             };
 
-            var json = JsonSerializer.Serialize(problemDetails, new JsonSerializerOptions
-            {
-                PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-            });
+            var json = JsonSerializer.Serialize(problemDetails, ProblemDetailsJsonOptions);
 
             await context.Response.WriteAsync(json);
         }
