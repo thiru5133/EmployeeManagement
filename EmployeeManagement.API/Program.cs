@@ -83,6 +83,9 @@ builder.Services
 
 builder.Services.AddAuthorization();
 
+// Phase 2 (Task 13): In-memory cache (used by DepartmentService)
+builder.Services.AddMemoryCache();
+
 // Swagger with JWT Support
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>

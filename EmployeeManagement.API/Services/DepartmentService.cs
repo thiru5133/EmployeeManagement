@@ -1,26 +1,49 @@
 using EmployeeManagement.API.DTOs;
 using EmployeeManagement.API.Models;
 using EmployeeManagement.API.Repositories;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace EmployeeManagement.API.Services
 {
     public class DepartmentService : IDepartmentService
     {
+        public const string AllDepartmentsCacheKey = "departments:all";
+
+        private static readonly MemoryCacheEntryOptions CacheOptions = new()
+        {
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5),
+            SlidingExpiration = TimeSpan.FromMinutes(2)
+        };
+
         private readonly IDepartmentRepository _repository;
+        private readonly IMemoryCache _cache;
         private readonly ILogger<DepartmentService> _logger;
 
-        public DepartmentService(IDepartmentRepository repository, ILogger<DepartmentService> logger)
+        public DepartmentService(
+            IDepartmentRepository repository,
+            IMemoryCache cache,
+            ILogger<DepartmentService> logger)
         {
             _repository = repository;
+            _cache = cache;
             _logger = logger;
         }
 
         public async Task<IEnumerable<DepartmentResponseDto>> GetAllAsync(CancellationToken cancellationToken = default)
         {
-            _logger.LogInformation("Fetching departments with eager-loaded employees.");
+            if (_cache.TryGetValue(AllDepartmentsCacheKey, out IReadOnlyList<DepartmentResponseDto>? cached) && cached is not null)
+            {
+                _logger.LogInformation("Returning {Count} departments from memory cache.", cached.Count);
+                return cached;
+            }
+
+            _logger.LogInformation("Cache miss — fetching departments with eager-loaded employees.");
 
             var departments = await _repository.GetAllAsync(cancellationToken);
-            return departments.Select(MapToDto);
+            var mapped = departments.Select(MapToDto).ToList();
+
+            _cache.Set(AllDepartmentsCacheKey, (IReadOnlyList<DepartmentResponseDto>)mapped, CacheOptions);
+            return mapped;
         }
 
         public async Task<DepartmentResponseDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
@@ -48,6 +71,8 @@ namespace EmployeeManagement.API.Services
             };
 
             var created = await _repository.AddAsync(department, cancellationToken);
+            _cache.Remove(AllDepartmentsCacheKey);
+
             return MapToDto(created);
         }
 
