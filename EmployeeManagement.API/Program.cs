@@ -1,10 +1,12 @@
 using System.Text;
 using EmployeeManagement.API.Data;
+using EmployeeManagement.API.HealthChecks;
 using EmployeeManagement.API.Middleware;
 using EmployeeManagement.API.Options;
 using EmployeeManagement.API.Repositories;
 using EmployeeManagement.API.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -86,6 +88,10 @@ builder.Services.AddAuthorization();
 // Phase 2 (Task 13): In-memory cache (used by DepartmentService)
 builder.Services.AddMemoryCache();
 
+// Phase 2 (Task 11): Health Checks (liveness + SQL Server readiness)
+builder.Services.AddHealthChecks()
+    .AddCheck<DatabaseHealthCheck>("sqlserver", tags: ["ready"]);
+
 // Swagger with JWT Support
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -150,6 +156,33 @@ app.UseCors("AllowAll");
 // Day 10: Authentication MUST come before Authorization!
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Phase 2 (Task 11): Health check probes
+app.MapHealthChecks("/health", new HealthCheckOptions
+{
+    Predicate = _ => false
+});
+
+app.MapHealthChecks("/health/ready", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ready"),
+    ResponseWriter = async (context, report) =>
+    {
+        context.Response.ContentType = "application/json";
+        await context.Response.WriteAsJsonAsync(new
+        {
+            status = report.Status.ToString(),
+            totalDurationMs = report.TotalDuration.TotalMilliseconds,
+            checks = report.Entries.Select(entry => new
+            {
+                name = entry.Key,
+                status = entry.Value.Status.ToString(),
+                description = entry.Value.Description,
+                durationMs = entry.Value.Duration.TotalMilliseconds
+            })
+        });
+    }
+});
 
 app.MapControllers();
 
