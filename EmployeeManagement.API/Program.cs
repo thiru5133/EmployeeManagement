@@ -1,4 +1,5 @@
 using System.Text;
+using System.Threading.RateLimiting;
 using EmployeeManagement.API.Data;
 using EmployeeManagement.API.HealthChecks;
 using EmployeeManagement.API.Middleware;
@@ -7,6 +8,7 @@ using EmployeeManagement.API.Repositories;
 using EmployeeManagement.API.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -92,6 +94,34 @@ builder.Services.AddMemoryCache();
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("sqlserver", tags: ["ready"]);
 
+// Phase 2 (Task 10): Built-in Rate Limiting (global + stricter auth policy)
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    // General API limiter: 100 requests per minute per client IP
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 100,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
+    // Stricter policy for login/register endpoints: 10 requests per minute per client IP
+    options.AddPolicy("auth", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+});
+
 // Swagger with JWT Support
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -153,15 +183,18 @@ if (!app.Environment.IsDevelopment())
 
 app.UseCors("AllowAll");
 
+// Phase 2 (Task 10): Rate limiting (after CORS so 429 includes CORS headers)
+app.UseRateLimiter();
+
 // Day 10: Authentication MUST come before Authorization!
 app.UseAuthentication();
 app.UseAuthorization();
 
-// Phase 2 (Task 11): Health check probes
+// Phase 2 (Task 11): Health check probes (exempt from rate limiting)
 app.MapHealthChecks("/health", new HealthCheckOptions
 {
     Predicate = _ => false
-});
+}).DisableRateLimiting();
 
 app.MapHealthChecks("/health/ready", new HealthCheckOptions
 {
@@ -182,7 +215,7 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
             })
         });
     }
-});
+}).DisableRateLimiting();
 
 app.MapControllers();
 
