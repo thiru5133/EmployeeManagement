@@ -7,15 +7,14 @@ namespace EmployeeManagement.API.Models
     /// Core employee identity record — kept intentionally lean.
     ///
     /// Day 10 — Table split (vertical partitioning):
-    ///   Salary, JoiningDate, and other extended fields have been moved to
-    ///   EmployeeDetails, which shares the same primary key (1-to-1).
+    ///   Extended fields live in EmployeeDetails (1-to-1 shared PK).
     ///
-    ///   Keeping core identity columns here means:
-    ///     ✅ Smaller row size → more rows fit per data page → faster scans
-    ///     ✅ Hot columns (Name, Email) stay separate from cold columns (Address)
-    ///     ✅ The extended table can grow without touching this schema
+    /// Phase 3 — EF Core mastery:
+    ///   • IAuditableEntity: CreatedAtUtc / UpdatedAtUtc set automatically via interceptor
+    ///   • ISoftDeletable: deletes mark IsDeleted = true instead of removing the row
+    ///   • RowVersion: SQL Server optimistic concurrency token ([Timestamp])
     /// </summary>
-    public class Employee
+    public class Employee : IAuditableEntity, ISoftDeletable
     {
         [Key]
         public int Id { get; set; }
@@ -42,5 +41,17 @@ namespace EmployeeManagement.API.Models
 
         // Day 10 — 1-to-1 navigation to extended details
         public EmployeeDetails? Details { get; set; }
+
+        // Phase 3 (Task 19) — Audit trail
+        public DateTime CreatedAtUtc { get; set; }
+        public DateTime? UpdatedAtUtc { get; set; }
+
+        // Phase 3 (Task 19) — Soft delete
+        public bool IsDeleted { get; set; }
+        public DateTime? DeletedAtUtc { get; set; }
+
+        // Phase 3 (Task 18) — Optimistic concurrency token (SQL Server rowversion)
+        [Timestamp]
+        public byte[] RowVersion { get; set; } = [];
     }
 }

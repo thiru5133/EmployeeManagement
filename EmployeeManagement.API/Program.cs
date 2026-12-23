@@ -28,11 +28,16 @@ builder.Services.AddCors(options =>
               .AllowAnyHeader());
 });
 
+// Phase 3 (Task 19): Audit & soft-delete interceptor + TimeProvider
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<AuditAndSoftDeleteInterceptor>();
+
 // EF Core — Scoped by default (one DbContext per HTTP request)
-builder.Services.AddDbContext<AppDbContext>(options =>
+builder.Services.AddDbContext<AppDbContext>((sp, options) =>
     options.UseSqlServer(
-        builder.Configuration.GetConnectionString("DefaultConnection")
-    )
+            builder.Configuration.GetConnectionString("DefaultConnection")
+        )
+        .AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>())
 );
 
 // Day 7: Register our Employee Service (Scoped)

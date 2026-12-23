@@ -19,7 +19,6 @@ namespace EmployeeManagement.API.Data
             base.OnModelCreating(modelBuilder);
 
             // ── Employee → Department (1-to-many) ───────────────────────────────
-            // Day 9: Fluent API relationship configuration
             modelBuilder.Entity<Employee>()
                 .HasOne(e => e.DepartmentEntity)
                 .WithMany(d => d.Employees)
@@ -27,16 +26,39 @@ namespace EmployeeManagement.API.Data
                 .OnDelete(DeleteBehavior.SetNull);
 
             // ── Employee → EmployeeDetails (1-to-1, shared PK) ─────────────────
-            // Day 10: Vertical table split.
-            //   • HasOne / WithOne declares the navigation on both sides.
-            //   • HasForeignKey<EmployeeDetails> tells EF the FK lives on the
-            //     "details" side (EmployeeDetails.EmployeeId).
-            //   • OnDelete Cascade: deleting an Employee also removes its Details.
             modelBuilder.Entity<Employee>()
                 .HasOne(e => e.Details)
                 .WithOne(d => d.Employee)
                 .HasForeignKey<EmployeeDetails>(d => d.EmployeeId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            // ── Phase 3 (Task 16): Unique indexes ──────────────────────────────
+            // Filtered unique index allows re-using an email after soft deletion.
+            modelBuilder.Entity<Employee>()
+                .HasIndex(e => e.Email)
+                .IsUnique()
+                .HasFilter("[IsDeleted] = 0");
+
+            modelBuilder.Entity<User>()
+                .HasIndex(u => u.Username)
+                .IsUnique();
+
+            modelBuilder.Entity<User>()
+                .HasIndex(u => u.Email)
+                .IsUnique();
+
+            // ── Phase 3 (Task 19): Global query filters for soft delete ────────
+            modelBuilder.Entity<Employee>()
+                .HasQueryFilter(e => !e.IsDeleted);
+
+            // Matching filter avoids EF Core warning EF10622 on required 1-to-1 dependent
+            modelBuilder.Entity<EmployeeDetails>()
+                .HasQueryFilter(d => !d.Employee.IsDeleted);
+
+            // ── Phase 3 (Task 18): Optimistic concurrency token ────────────────
+            modelBuilder.Entity<Employee>()
+                .Property(e => e.RowVersion)
+                .IsRowVersion();
 
             // Seed initial departments
             modelBuilder.Entity<Department>().HasData(
