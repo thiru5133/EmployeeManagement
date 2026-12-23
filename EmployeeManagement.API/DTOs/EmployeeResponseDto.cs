@@ -1,22 +1,21 @@
-
 namespace EmployeeManagement.API.DTOs
 {
     /// <summary>
-    /// Read model returned from all employee endpoints.
+    /// Immutable read model returned from all employee endpoints.
     /// Flattens both Employee and EmployeeDetails into a single response.
     /// </summary>
-    public class EmployeeResponseDto
+    public record EmployeeResponseDto
     {
         // ── Core identity ─────────────────────────────────────────────────────
-        public int Id { get; set; }
-        public string Name { get; set; } = string.Empty;
-        public string Email { get; set; } = string.Empty;
-        public string Department { get; set; } = string.Empty;
+        public int Id { get; init; }
+        public string Name { get; init; } = string.Empty;
+        public string Email { get; init; } = string.Empty;
+        public string Department { get; init; } = string.Empty;
 
         // ── Extended details ──────────────────────────────────────────────────
-        public decimal Salary { get; set; }
-        public DateTime JoiningDate { get; set; }
-        public string? PhoneNumber { get; set; }
-        public string? Address { get; set; }
+        public decimal Salary { get; init; }
+        public DateTime JoiningDate { get; init; }
+        public string? PhoneNumber { get; init; }
+        public string? Address { get; init; }
     }
 }

@@ -1,5 +1,6 @@
 using EmployeeManagement.API.Data;
 using EmployeeManagement.API.DTOs;
+using EmployeeManagement.API.Extensions;
 using EmployeeManagement.API.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -33,38 +34,17 @@ namespace EmployeeManagement.API.Repositories
             var query = _context.Employees
                 .Include(e => e.DepartmentEntity)
                 .Include(e => e.Details)
-                .AsNoTracking();
+                .AsNoTracking()
+                .FilterByDepartment(parameters.Department)
+                .Search(parameters.SearchTerm);
 
-            // 1. Filtering
-            if (!string.IsNullOrWhiteSpace(parameters.Department))
-            {
-                var dept = parameters.Department.Trim();
-                query = query.Where(e => e.Department.Contains(dept) ||
-                                        (e.DepartmentEntity != null && e.DepartmentEntity.Name.Contains(dept)));
-            }
-
-            if (!string.IsNullOrWhiteSpace(parameters.SearchTerm))
-            {
-                var term = parameters.SearchTerm.Trim();
-                query = query.Where(e => e.Name.Contains(term) || e.Email.Contains(term));
-            }
-
-            // 2. Count total matching records before pagination
+            // Count total matching records before pagination
             var totalCount = await query.CountAsync(cancellationToken);
 
-            // 3. Sorting
-            query = parameters.SortBy?.ToLowerInvariant() switch
-            {
-                "salary"      => parameters.IsDescending ? query.OrderByDescending(e => e.Details!.Salary) : query.OrderBy(e => e.Details!.Salary),
-                "joiningdate" => parameters.IsDescending ? query.OrderByDescending(e => e.Details!.JoiningDate) : query.OrderBy(e => e.Details!.JoiningDate),
-                "department"  => parameters.IsDescending ? query.OrderByDescending(e => e.Department) : query.OrderBy(e => e.Department),
-                _             => parameters.IsDescending ? query.OrderByDescending(e => e.Name) : query.OrderBy(e => e.Name)
-            };
-
-            // 4. Pagination (Skip / Take)
+            // Sort and paginate (deferred LINQ pipeline executed in SQL)
             var items = await query
-                .Skip((parameters.Page - 1) * parameters.PageSize)
-                .Take(parameters.PageSize)
+                .ApplySort(parameters.SortBy, parameters.IsDescending)
+                .Paginate(parameters.Page, parameters.PageSize)
                 .ToListAsync(cancellationToken);
 
             return new PagedResult<Employee>

@@ -1,23 +1,9 @@
 namespace EmployeeManagement.API.DTOs
 {
     /// <summary>
-    /// Day 9 — Generic paginated response wrapper.
-    ///
-    /// Wraps any collection with page metadata so clients know
-    /// how to navigate results without loading everything at once.
-    ///
-    /// Example response:
-    /// {
-    ///   "data": [...],
-    ///   "page": 1,
-    ///   "pageSize": 10,
-    ///   "totalCount": 42,
-    ///   "totalPages": 5,
-    ///   "hasPrevious": false,
-    ///   "hasNext": true
-    /// }
+    /// Generic immutable paginated response wrapper.
     /// </summary>
-    public class PagedResult<T>
+    public record PagedResult<T>
     {
         /// <summary>The items on the current page.</summary>
         public IEnumerable<T> Data { get; init; } = Enumerable.Empty<T>();

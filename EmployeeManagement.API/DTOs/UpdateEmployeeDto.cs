@@ -6,33 +6,33 @@ namespace EmployeeManagement.API.DTOs
     /// DTO for updating an existing employee.
     /// Mirrors CreateEmployeeDto — both core and extended detail fields can be updated.
     /// </summary>
-    public class UpdateEmployeeDto
+    public record UpdateEmployeeDto
     {
         // ── Core identity ────────────────────────────────────────────────────
         [Required(ErrorMessage = "Name is required")]
         [StringLength(50, MinimumLength = 2, ErrorMessage = "Name must be between 2 and 50 characters")]
-        public string Name { get; set; } = string.Empty;
+        public string Name { get; init; } = string.Empty;
 
         [Required(ErrorMessage = "Email is required")]
         [EmailAddress(ErrorMessage = "Invalid email address format")]
-        public string Email { get; set; } = string.Empty;
+        public string Email { get; init; } = string.Empty;
 
         [Required(ErrorMessage = "Department is required")]
         [StringLength(30, MinimumLength = 2, ErrorMessage = "Department must be between 2 and 30 characters")]
-        public string Department { get; set; } = string.Empty;
+        public string Department { get; init; } = string.Empty;
 
         // ── Extended details (EmployeeDetails table) ─────────────────────────
         [Range(1000, 1000000, ErrorMessage = "Salary must be between 1,000 and 1,000,000")]
-        public decimal Salary { get; set; }
+        public decimal Salary { get; init; }
 
         [Required(ErrorMessage = "Joining date is required")]
-        public DateTime JoiningDate { get; set; }
+        public DateTime JoiningDate { get; init; }
 
         [Phone(ErrorMessage = "Invalid phone number format")]
         [StringLength(20, ErrorMessage = "Phone number must not exceed 20 characters")]
-        public string? PhoneNumber { get; set; }
+        public string? PhoneNumber { get; init; }
 
         [StringLength(300, ErrorMessage = "Address must not exceed 300 characters")]
-        public string? Address { get; set; }
+        public string? Address { get; init; }
     }
 }
