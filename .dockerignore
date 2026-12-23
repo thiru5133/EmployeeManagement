@@ -1,0 +1,24 @@
+# Git & IDE metadata
+.git
+.gitignore
+.github
+.vs
+.vscode
+.idea
+
+# Build outputs
+**/bin
+**/obj
+**/publish
+**/TestResults
+
+# Secrets & local env
+.env
+*.user
+*.suo
+*.pfx
+*.snk
+
+# Docs & notes
+*.md
+**/*.http
