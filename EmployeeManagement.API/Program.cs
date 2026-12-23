@@ -225,3 +225,6 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 app.MapControllers();
 
 app.Run();
+
+// Required so WebApplicationFactory<Program> can bootstrap the API in integration tests.
+public partial class Program { }

@@ -47,11 +47,13 @@ namespace EmployeeManagement.API.Services
             bool exists;
             if (_context != null)
             {
+#pragma warning disable CA1304, CA1311, CA1862 // EF Core translates .ToLower() to SQL LOWER(); StringComparison overloads do not translate on all providers
                 exists = await _context.Users
                     .AsNoTracking()
                     .AnyAsync(u => u.Username.ToLower() == request.Username.ToLower() ||
                                    u.Email.ToLower() == request.Email.ToLower(),
                               cancellationToken);
+#pragma warning restore CA1304, CA1311, CA1862
             }
             else
             {
@@ -115,9 +117,11 @@ namespace EmployeeManagement.API.Services
             User? matchedUser = null;
             if (_context != null)
             {
+#pragma warning disable CA1304, CA1311, CA1862 // EF Core translates .ToLower() to SQL LOWER(); StringComparison overloads do not translate on all providers
                 matchedUser = await _context.Users
                     .AsNoTracking()
                     .FirstOrDefaultAsync(u => u.Username.ToLower() == request.Username.ToLower(), cancellationToken);
+#pragma warning restore CA1304, CA1311, CA1862
             }
             else
             {

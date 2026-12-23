@@ -6,7 +6,7 @@ namespace EmployeeManagement.Tests
 {
     public class EmployeeValidationTests
     {
-        private static IList<ValidationResult> ValidateModel(object model)
+        private static List<ValidationResult> ValidateModel(object model)
         {
             var results = new List<ValidationResult>();
             var context = new ValidationContext(model, serviceProvider: null, items: null);

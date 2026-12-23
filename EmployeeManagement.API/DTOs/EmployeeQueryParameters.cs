@@ -28,6 +28,6 @@ namespace EmployeeManagement.API.DTOs
         public string? SortBy { get; set; } = "name";
 
         /// <summary>Sort order: true for descending, false for ascending (default).</summary>
-        public bool IsDescending { get; set; } = false;
+        public bool IsDescending { get; set; }
     }
 }
