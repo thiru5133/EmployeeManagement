@@ -117,6 +117,11 @@ namespace EmployeeManagement.API.Services
             employee.Details.PhoneNumber = dto.PhoneNumber;
             employee.Details.Address     = dto.Address;
 
+            if (dto.RowVersion is { Length: > 0 })
+            {
+                _repository.SetOriginalRowVersion(employee, dto.RowVersion);
+            }
+
             await _repository.UpdateAsync(employee, cancellationToken);
 
             _logger.LogInformation("Employee {Id} updated successfully.", id);
@@ -152,7 +157,8 @@ namespace EmployeeManagement.API.Services
             Salary      = e.Details?.Salary ?? 0,
             JoiningDate = e.Details?.JoiningDate ?? default,
             PhoneNumber = e.Details?.PhoneNumber,
-            Address     = e.Details?.Address
+            Address     = e.Details?.Address,
+            RowVersion  = e.RowVersion.Length > 0 ? e.RowVersion : null
         };
     }
 }

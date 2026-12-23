@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 
 namespace EmployeeManagement.API.Middleware
 {
@@ -65,12 +66,13 @@ namespace EmployeeManagement.API.Middleware
             // Map specific exception types to meaningful status codes
             var (statusCode, title) = exception switch
             {
-                ArgumentNullException      => (HttpStatusCode.BadRequest,            "Bad Request"),
-                ArgumentException          => (HttpStatusCode.BadRequest,            "Bad Request"),
-                UnauthorizedAccessException => (HttpStatusCode.Unauthorized,         "Unauthorized"),
-                KeyNotFoundException       => (HttpStatusCode.NotFound,              "Not Found"),
-                NotImplementedException    => (HttpStatusCode.NotImplemented,        "Not Implemented"),
-                _                          => (HttpStatusCode.InternalServerError,   "Internal Server Error")
+                ArgumentNullException       => (HttpStatusCode.BadRequest,            "Bad Request"),
+                ArgumentException           => (HttpStatusCode.BadRequest,            "Bad Request"),
+                UnauthorizedAccessException => (HttpStatusCode.Unauthorized,          "Unauthorized"),
+                KeyNotFoundException        => (HttpStatusCode.NotFound,              "Not Found"),
+                DbUpdateConcurrencyException => (HttpStatusCode.Conflict,             "Concurrency Conflict"),
+                NotImplementedException     => (HttpStatusCode.NotImplemented,        "Not Implemented"),
+                _                           => (HttpStatusCode.InternalServerError,   "Internal Server Error")
             };
 
             context.Response.ContentType = "application/problem+json";
