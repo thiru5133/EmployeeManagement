@@ -1,6 +1,8 @@
 # Employee Management Web API
 
-A **.NET 10 ASP.NET Core Web API** with JWT authentication, role-based authorization, EF Core with SQL Server, and a full layered architecture (Controller → Service → Repository → Database).
+A **.NET 10 ASP.NET Core Web API** with JWT authentication, role-based authorization, EF Core with SQL Server, Docker Compose, GitHub Actions CI, and a full layered architecture (Controller → Service → Repository → Database).
+
+> **New clone? Start with [SETUP.md](SETUP.md)** — step-by-step instructions for Docker Compose, local `dotnet run` + `user-secrets`, EF Core migrations, SSMS, tests, and troubleshooting.
 
 ---
 

@@ -1,0 +1,49 @@
+name: CD (Azure Container Apps)
+
+# Manual trigger until Azure OIDC secrets & resources are provisioned in Phase 6.
+# Required GitHub Actions secrets:
+#   AZURE_CLIENT_ID        - Federated identity App Registration client ID
+#   AZURE_TENANT_ID        - Microsoft Entra tenant ID
+#   AZURE_SUBSCRIPTION_ID  - Target Azure subscription ID
+# Required GitHub Actions variables:
+#   ACR_NAME               - Azure Container Registry name (without .azurecr.io)
+#   AZURE_RESOURCE_GROUP   - Target resource group name
+#   CONTAINER_APP_NAME     - Azure Container App name
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    name: Build, Push to ACR & Deploy
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Sign in to Azure (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build & push image to Azure Container Registry
+        run: |
+          IMAGE="${{ vars.ACR_NAME }}.azurecr.io/employeemanagement-api:${{ github.sha }}"
+          az acr login --name "${{ vars.ACR_NAME }}"
+          docker build -f EmployeeManagement.API/Dockerfile -t "$IMAGE" .
+          docker push "$IMAGE"
+
+      - name: Deploy new revision to Azure Container Apps
+        run: |
+          IMAGE="${{ vars.ACR_NAME }}.azurecr.io/employeemanagement-api:${{ github.sha }}"
+          az containerapp update \
+            --name "${{ vars.CONTAINER_APP_NAME }}" \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --image "$IMAGE"
