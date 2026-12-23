@@ -4,8 +4,8 @@ namespace EmployeeManagement.API.Services
 {
     public interface IDepartmentService
     {
-        Task<IEnumerable<DepartmentResponseDto>> GetAllAsync();
-        Task<DepartmentResponseDto?> GetByIdAsync(int id);
-        Task<DepartmentResponseDto> CreateAsync(CreateDepartmentDto dto);
+        Task<IEnumerable<DepartmentResponseDto>> GetAllAsync(CancellationToken cancellationToken = default);
+        Task<DepartmentResponseDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
+        Task<DepartmentResponseDto> CreateAsync(CreateDepartmentDto dto, CancellationToken cancellationToken = default);
     }
 }

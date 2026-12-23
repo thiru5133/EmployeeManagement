@@ -26,9 +26,9 @@ namespace EmployeeManagement.API.Controllers
         [HttpPost("register")]
         [ProducesResponseType(typeof(RegisterResponseDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        public async Task<ActionResult<RegisterResponseDto>> Register([FromBody] RegisterRequestDto request)
+        public async Task<ActionResult<RegisterResponseDto>> Register([FromBody] RegisterRequestDto request, CancellationToken cancellationToken = default)
         {
-            var result = await _authService.RegisterAsync(request);
+            var result = await _authService.RegisterAsync(request, cancellationToken);
             return StatusCode(StatusCodes.Status201Created, result);
         }
 
@@ -43,9 +43,9 @@ namespace EmployeeManagement.API.Controllers
         [ProducesResponseType(typeof(LoginResponseDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        public async Task<ActionResult<LoginResponseDto>> Login([FromBody] LoginRequestDto request)
+        public async Task<ActionResult<LoginResponseDto>> Login([FromBody] LoginRequestDto request, CancellationToken cancellationToken = default)
         {
-            var result = await _authService.AuthenticateAsync(request);
+            var result = await _authService.AuthenticateAsync(request, cancellationToken);
 
             if (result == null)
             {

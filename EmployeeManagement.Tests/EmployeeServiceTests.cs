@@ -287,5 +287,21 @@ namespace EmployeeManagement.Tests
             Assert.False(result);
             await repo.DidNotReceive().DeleteAsync(Arg.Any<Employee>());
         }
+
+        [Fact]
+        public async Task GetAllAsync_ForwardsCancellationTokenToRepository()
+        {
+            // Arrange
+            using var cts = new CancellationTokenSource();
+            var repo = Substitute.For<IEmployeeRepository>();
+            repo.GetAllAsync(cts.Token).Returns(Enumerable.Empty<Employee>());
+            var service = CreateService(repo);
+
+            // Act
+            await service.GetAllAsync(cts.Token);
+
+            // Assert
+            await repo.Received(1).GetAllAsync(cts.Token);
+        }
     }
 }

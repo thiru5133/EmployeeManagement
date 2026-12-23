@@ -13,28 +13,28 @@ namespace EmployeeManagement.API.Repositories
             _context = context;
         }
 
-        public async Task<IEnumerable<Department>> GetAllAsync()
+        public async Task<IEnumerable<Department>> GetAllAsync(CancellationToken cancellationToken = default)
         {
             return await _context.Departments
                 .Include(d => d.Employees)
                     .ThenInclude(e => e.Details)
                 .AsNoTracking()
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
         }
 
-        public async Task<Department?> GetByIdAsync(int id)
+        public async Task<Department?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
         {
             return await _context.Departments
                 .Include(d => d.Employees)
                     .ThenInclude(e => e.Details)
                 .AsNoTracking()
-                .FirstOrDefaultAsync(d => d.Id == id);
+                .FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
         }
 
-        public async Task<Department> AddAsync(Department department)
+        public async Task<Department> AddAsync(Department department, CancellationToken cancellationToken = default)
         {
             _context.Departments.Add(department);
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(cancellationToken);
             return department;
         }
     }

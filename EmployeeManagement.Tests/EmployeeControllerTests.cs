@@ -277,5 +277,21 @@ namespace EmployeeManagement.Tests
             // Assert — verify the service was called exactly once with ID=1
             await service.Received(1).GetByIdAsync(1);
         }
+
+        [Fact]
+        public async Task GetEmployees_ForwardsCancellationTokenToService()
+        {
+            // Arrange
+            using var cts = new CancellationTokenSource();
+            var service = Substitute.For<IEmployeeService>();
+            service.GetAllAsync(cts.Token).Returns(Enumerable.Empty<EmployeeResponseDto>());
+            var controller = CreateController(service);
+
+            // Act
+            await controller.GetEmployees(cts.Token);
+
+            // Assert
+            await service.Received(1).GetAllAsync(cts.Token);
+        }
     }
 }

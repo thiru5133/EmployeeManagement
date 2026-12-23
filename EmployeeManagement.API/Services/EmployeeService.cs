@@ -6,11 +6,6 @@ namespace EmployeeManagement.API.Services
 {
     /// <summary>
     /// Concrete implementation of IEmployeeService.
-    ///
-    /// Day 10 — Table split update:
-    ///   CreateAsync / UpdateAsync now also persist an EmployeeDetails row.
-    ///   The mapper (MapToDto) flattens both rows into one DTO so the API
-    ///   surface is unchanged for callers.
     /// </summary>
     public class EmployeeService : IEmployeeService
     {
@@ -24,11 +19,11 @@ namespace EmployeeManagement.API.Services
         }
 
         // ── GET ALL ─────────────────────────────────────────────────────────────
-        public async Task<IEnumerable<EmployeeResponseDto>> GetAllAsync()
+        public async Task<IEnumerable<EmployeeResponseDto>> GetAllAsync(CancellationToken cancellationToken = default)
         {
             _logger.LogInformation("Fetching all employees.");
 
-            var employees = await _repository.GetAllAsync();
+            var employees = await _repository.GetAllAsync(cancellationToken);
             var list = employees.ToList();
 
             _logger.LogInformation("Fetched {Count} employee(s).", list.Count);
@@ -37,12 +32,12 @@ namespace EmployeeManagement.API.Services
         }
 
         // ── GET PAGED ────────────────────────────────────────────────────────────
-        public async Task<PagedResult<EmployeeResponseDto>> GetPagedAsync(EmployeeQueryParameters parameters)
+        public async Task<PagedResult<EmployeeResponseDto>> GetPagedAsync(EmployeeQueryParameters parameters, CancellationToken cancellationToken = default)
         {
             _logger.LogInformation("Fetching paged employees. Page={Page}, Size={Size}, Dept={Dept}, Term={Term}",
                 parameters.Page, parameters.PageSize, parameters.Department, parameters.SearchTerm);
 
-            var pagedEntities = await _repository.GetPagedAsync(parameters);
+            var pagedEntities = await _repository.GetPagedAsync(parameters, cancellationToken);
 
             return new PagedResult<EmployeeResponseDto>
             {
@@ -54,11 +49,11 @@ namespace EmployeeManagement.API.Services
         }
 
         // ── GET BY ID ───────────────────────────────────────────────────────────
-        public async Task<EmployeeResponseDto?> GetByIdAsync(int id)
+        public async Task<EmployeeResponseDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
         {
             _logger.LogInformation("Fetching employee with ID {Id}.", id);
 
-            var employee = await _repository.GetByIdAsync(id);
+            var employee = await _repository.GetByIdAsync(id, cancellationToken);
 
             if (employee is null)
             {
@@ -71,7 +66,7 @@ namespace EmployeeManagement.API.Services
         }
 
         // ── CREATE ──────────────────────────────────────────────────────────────
-        public async Task<EmployeeResponseDto> CreateAsync(CreateEmployeeDto dto)
+        public async Task<EmployeeResponseDto> CreateAsync(CreateEmployeeDto dto, CancellationToken cancellationToken = default)
         {
             _logger.LogInformation("Creating employee: {Name} ({Email}).", dto.Name, dto.Email);
 
@@ -80,8 +75,6 @@ namespace EmployeeManagement.API.Services
                 Name       = dto.Name,
                 Email      = dto.Email,
                 Department = dto.Department,
-                // Seed the 1-to-1 Details row inline; EF will insert both rows
-                // in the same SaveChanges call and wire the FK automatically.
                 Details = new EmployeeDetails
                 {
                     Salary      = dto.Salary,
@@ -91,19 +84,18 @@ namespace EmployeeManagement.API.Services
                 }
             };
 
-            var created = await _repository.AddAsync(employee);
+            var created = await _repository.AddAsync(employee, cancellationToken);
 
             _logger.LogInformation("Employee created with ID {Id}.", created.Id);
             return MapToDto(created);
         }
 
         // ── UPDATE ──────────────────────────────────────────────────────────────
-        public async Task<bool> UpdateAsync(int id, UpdateEmployeeDto dto)
+        public async Task<bool> UpdateAsync(int id, UpdateEmployeeDto dto, CancellationToken cancellationToken = default)
         {
             _logger.LogInformation("Updating employee with ID {Id}.", id);
 
-            // GetTrackedByIdAsync now Includes Details, so both rows are tracked.
-            var employee = await _repository.GetTrackedByIdAsync(id);
+            var employee = await _repository.GetTrackedByIdAsync(id, cancellationToken);
 
             if (employee is null)
             {
@@ -111,12 +103,10 @@ namespace EmployeeManagement.API.Services
                 return false;
             }
 
-            // Update core fields
             employee.Name       = dto.Name;
             employee.Email      = dto.Email;
             employee.Department = dto.Department;
 
-            // Update extended details — create the row if it doesn't exist yet
             if (employee.Details is null)
             {
                 employee.Details = new EmployeeDetails { EmployeeId = id };
@@ -127,18 +117,18 @@ namespace EmployeeManagement.API.Services
             employee.Details.PhoneNumber = dto.PhoneNumber;
             employee.Details.Address     = dto.Address;
 
-            await _repository.UpdateAsync(employee);
+            await _repository.UpdateAsync(employee, cancellationToken);
 
             _logger.LogInformation("Employee {Id} updated successfully.", id);
             return true;
         }
 
         // ── DELETE ──────────────────────────────────────────────────────────────
-        public async Task<bool> DeleteAsync(int id)
+        public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
         {
             _logger.LogInformation("Deleting employee with ID {Id}.", id);
 
-            var employee = await _repository.GetTrackedByIdAsync(id);
+            var employee = await _repository.GetTrackedByIdAsync(id, cancellationToken);
 
             if (employee is null)
             {
@@ -146,18 +136,13 @@ namespace EmployeeManagement.API.Services
                 return false;
             }
 
-            // Cascade delete configured in DbContext removes EmployeeDetails too.
-            await _repository.DeleteAsync(employee);
+            await _repository.DeleteAsync(employee, cancellationToken);
 
             _logger.LogInformation("Employee {Id} deleted successfully.", id);
             return true;
         }
 
         // ── MAPPER ──────────────────────────────────────────────────────────────
-        /// <summary>
-        /// Flattens Employee + EmployeeDetails into a single response DTO.
-        /// Details may be null for legacy rows that pre-date the table split.
-        /// </summary>
         private static EmployeeResponseDto MapToDto(Employee e) => new()
         {
             Id          = e.Id,

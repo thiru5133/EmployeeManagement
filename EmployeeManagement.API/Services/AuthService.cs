@@ -40,7 +40,7 @@ namespace EmployeeManagement.API.Services
         }
 
         // ── REGISTER ─────────────────────────────────────────────────────────────
-        public async Task<RegisterResponseDto> RegisterAsync(RegisterRequestDto request)
+        public async Task<RegisterResponseDto> RegisterAsync(RegisterRequestDto request, CancellationToken cancellationToken = default)
         {
             _logger.LogInformation("Attempting registration for username: {Username}", request.Username);
 
@@ -50,7 +50,8 @@ namespace EmployeeManagement.API.Services
                 exists = await _context.Users
                     .AsNoTracking()
                     .AnyAsync(u => u.Username.ToLower() == request.Username.ToLower() ||
-                                   u.Email.ToLower() == request.Email.ToLower());
+                                   u.Email.ToLower() == request.Email.ToLower(),
+                              cancellationToken);
             }
             else
             {
@@ -81,7 +82,7 @@ namespace EmployeeManagement.API.Services
             if (_context != null)
             {
                 _context.Users.Add(newUser);
-                await _context.SaveChangesAsync();
+                await _context.SaveChangesAsync(cancellationToken);
             }
             else
             {
@@ -105,7 +106,7 @@ namespace EmployeeManagement.API.Services
         }
 
         // ── LOGIN ────────────────────────────────────────────────────────────────
-        public async Task<LoginResponseDto?> AuthenticateAsync(LoginRequestDto request)
+        public async Task<LoginResponseDto?> AuthenticateAsync(LoginRequestDto request, CancellationToken cancellationToken = default)
         {
             _logger.LogInformation("Authentication attempt for user: {Username}", request.Username);
 
@@ -116,7 +117,7 @@ namespace EmployeeManagement.API.Services
             {
                 matchedUser = await _context.Users
                     .AsNoTracking()
-                    .FirstOrDefaultAsync(u => u.Username.ToLower() == request.Username.ToLower());
+                    .FirstOrDefaultAsync(u => u.Username.ToLower() == request.Username.ToLower(), cancellationToken);
             }
             else
             {
