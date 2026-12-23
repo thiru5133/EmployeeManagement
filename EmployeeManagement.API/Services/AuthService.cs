@@ -149,7 +149,11 @@ namespace EmployeeManagement.API.Services
 
             // Generate JWT
             var tokenHandler = new JwtSecurityTokenHandler();
-            var jwtKey = _configuration["Jwt:Key"] ?? "Week2TrainingSuperSecretKeyForJwtTokenGeneration2026!";
+            var jwtKey = _configuration["Jwt:Key"];
+            if (string.IsNullOrWhiteSpace(jwtKey))
+            {
+                throw new InvalidOperationException("JWT signing key 'Jwt:Key' is not configured. Set it via dotnet user-secrets or environment variables.");
+            }
             var keyBytes = Encoding.UTF8.GetBytes(jwtKey);
             var issuer = _configuration["Jwt:Issuer"] ?? "EmployeeManagementAPI";
             var audience = _configuration["Jwt:Audience"] ?? "EmployeeManagementClient";
@@ -185,20 +189,37 @@ namespace EmployeeManagement.API.Services
             };
         }
 
-        // ── PASSWORD HASHING HELPERS ─────────────────────────────────────────────
+        // ── PASSWORD HASHING HELPERS (PBKDF2-SHA256) ──────────────────────────────
+        private const int SaltSize = 16;          // 128-bit random salt
+        private const int HashSize = 32;          // 256-bit derived key
+        private const int Iterations = 100_000;
+
         private static void CreatePasswordHash(string password, out string passwordHash, out string passwordSalt)
         {
-            using var hmac = new HMACSHA512();
-            passwordSalt = Convert.ToBase64String(hmac.Key);
-            passwordHash = Convert.ToBase64String(hmac.ComputeHash(Encoding.UTF8.GetBytes(password)));
+            var salt = RandomNumberGenerator.GetBytes(SaltSize);
+            var hash = Rfc2898DeriveBytes.Pbkdf2(
+                Encoding.UTF8.GetBytes(password),
+                salt,
+                Iterations,
+                HashAlgorithmName.SHA256,
+                HashSize);
+
+            passwordSalt = Convert.ToBase64String(salt);
+            passwordHash = Convert.ToBase64String(hash);
         }
 
         private static bool VerifyPasswordHash(string password, string storedHash, string storedSalt)
         {
-            var key = Convert.FromBase64String(storedSalt);
-            using var hmac = new HMACSHA512(key);
-            var computedHash = Convert.ToBase64String(hmac.ComputeHash(Encoding.UTF8.GetBytes(password)));
-            return computedHash == storedHash;
+            var salt = Convert.FromBase64String(storedSalt);
+            var expectedHash = Convert.FromBase64String(storedHash);
+            var computedHash = Rfc2898DeriveBytes.Pbkdf2(
+                Encoding.UTF8.GetBytes(password),
+                salt,
+                Iterations,
+                HashAlgorithmName.SHA256,
+                expectedHash.Length);
+
+            return CryptographicOperations.FixedTimeEquals(computedHash, expectedHash);
         }
     }
 }
