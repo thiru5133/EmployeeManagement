@@ -120,8 +120,11 @@ var app = builder.Build();
 // Order matters! Each middleware wraps the next.
 // Think of it as an onion — request goes in from outside, response comes back out.
 
+// Phase 2 (Task 12): Correlation ID — must run FIRST so all logs & errors share the same ID
+app.UseMiddleware<CorrelationIdMiddleware>();
+
 // Day 8: Global Exception Handling middleware — catches ALL unhandled exceptions
-// and returns RFC 7807 ProblemDetails JSON. Must be FIRST so it wraps everything.
+// and returns RFC 7807 ProblemDetails JSON.
 app.UseMiddleware<GlobalExceptionMiddleware>();
 
 // Day 7: Custom logging middleware — logs request & response metadata safely
