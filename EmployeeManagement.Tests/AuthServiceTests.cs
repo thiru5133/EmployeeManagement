@@ -1,7 +1,9 @@
+using System.ComponentModel.DataAnnotations;
 using EmployeeManagement.API.DTOs;
+using EmployeeManagement.API.Options;
 using EmployeeManagement.API.Services;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace EmployeeManagement.Tests
 {
@@ -10,25 +12,41 @@ namespace EmployeeManagement.Tests
     /// </summary>
     public class AuthServiceTests
     {
-        private readonly IConfiguration _configuration;
+        private readonly IOptions<JwtOptions> _jwtOptions;
 
         public AuthServiceTests()
         {
-            var configData = new Dictionary<string, string?>
+            _jwtOptions = Options.Create(new JwtOptions
             {
-                { "Jwt:Key", "Week2TrainingSuperSecretKeyForJwtTokenGeneration2026!" },
-                { "Jwt:Issuer", "EmployeeManagementAPI" },
-                { "Jwt:Audience", "EmployeeManagementClient" },
-                { "Jwt:DurationInMinutes", "60" }
-            };
-
-            _configuration = new ConfigurationBuilder()
-                .AddInMemoryCollection(configData)
-                .Build();
+                Key = "Week2TrainingSuperSecretKeyForJwtTokenGeneration2026!",
+                Issuer = "EmployeeManagementAPI",
+                Audience = "EmployeeManagementClient",
+                DurationInMinutes = 60
+            });
         }
 
         private AuthService CreateService()
-            => new(_configuration, NullLogger<AuthService>.Instance);
+            => new(_jwtOptions, NullLogger<AuthService>.Instance);
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("too-short-key")]
+        public void JwtOptions_WithInvalidKey_FailsValidation(string invalidKey)
+        {
+            var options = new JwtOptions
+            {
+                Key = invalidKey,
+                Issuer = "EmployeeManagementAPI",
+                Audience = "EmployeeManagementClient",
+                DurationInMinutes = 60
+            };
+
+            var results = new List<ValidationResult>();
+            var isValid = Validator.TryValidateObject(options, new ValidationContext(options), results, validateAllProperties: true);
+
+            Assert.False(isValid);
+            Assert.Contains(results, r => r.MemberNames.Contains(nameof(JwtOptions.Key)));
+        }
 
         // ── REGISTRATION TESTS ───────────────────────────────────────────────────
 

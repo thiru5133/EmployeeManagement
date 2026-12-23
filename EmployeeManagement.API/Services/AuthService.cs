@@ -5,19 +5,21 @@ using System.Text;
 using EmployeeManagement.API.Data;
 using EmployeeManagement.API.DTOs;
 using EmployeeManagement.API.Models;
+using EmployeeManagement.API.Options;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
 namespace EmployeeManagement.API.Services
 {
     /// <summary>
     /// Authentication Service responsible for user registration,
-    /// password hashing with salt, credentials verification, and JWT generation.
+    /// PBKDF2-SHA256 password hashing with salt, credentials verification, and JWT generation.
     /// </summary>
     public class AuthService : IAuthService
     {
         private readonly AppDbContext? _context;
-        private readonly IConfiguration _configuration;
+        private readonly JwtOptions _jwtOptions;
         private readonly ILogger<AuthService> _logger;
 
         // In-memory user cache for test isolation when DB context is omitted
@@ -30,9 +32,9 @@ namespace EmployeeManagement.API.Services
             { "user",  ("User@123",  "User") }
         };
 
-        public AuthService(IConfiguration configuration, ILogger<AuthService> logger, AppDbContext? context = null)
+        public AuthService(IOptions<JwtOptions> jwtOptions, ILogger<AuthService> logger, AppDbContext? context = null)
         {
-            _configuration = configuration;
+            _jwtOptions = jwtOptions.Value;
             _logger = logger;
             _context = context;
         }
@@ -42,7 +44,6 @@ namespace EmployeeManagement.API.Services
         {
             _logger.LogInformation("Attempting registration for username: {Username}", request.Username);
 
-            // Check if username or email is already taken
             bool exists;
             if (_context != null)
             {
@@ -65,7 +66,6 @@ namespace EmployeeManagement.API.Services
                 throw new ArgumentException($"User '{request.Username}' or email '{request.Email}' is already registered.");
             }
 
-            // Hash password with a unique cryptographic salt
             CreatePasswordHash(request.Password, out var passwordHash, out var passwordSalt);
 
             var newUser = new User
@@ -111,7 +111,6 @@ namespace EmployeeManagement.API.Services
 
             string role;
 
-            // 1. Check registered database/in-memory users
             User? matchedUser = null;
             if (_context != null)
             {
@@ -136,7 +135,6 @@ namespace EmployeeManagement.API.Services
                 }
                 role = matchedUser.Role;
             }
-            // 2. Fallback to demo users
             else if (FallbackUsers.TryGetValue(request.Username, out var fallback) && fallback.Password == request.Password)
             {
                 role = fallback.Role;
@@ -147,18 +145,10 @@ namespace EmployeeManagement.API.Services
                 return null;
             }
 
-            // Generate JWT
+            // Generate JWT using strongly-typed, startup-validated JwtOptions
             var tokenHandler = new JwtSecurityTokenHandler();
-            var jwtKey = _configuration["Jwt:Key"];
-            if (string.IsNullOrWhiteSpace(jwtKey))
-            {
-                throw new InvalidOperationException("JWT signing key 'Jwt:Key' is not configured. Set it via dotnet user-secrets or environment variables.");
-            }
-            var keyBytes = Encoding.UTF8.GetBytes(jwtKey);
-            var issuer = _configuration["Jwt:Issuer"] ?? "EmployeeManagementAPI";
-            var audience = _configuration["Jwt:Audience"] ?? "EmployeeManagementClient";
-            var durationMinutes = double.TryParse(_configuration["Jwt:DurationInMinutes"], out var d) ? d : 60;
-            var expiration = DateTime.UtcNow.AddMinutes(durationMinutes);
+            var keyBytes = Encoding.UTF8.GetBytes(_jwtOptions.Key);
+            var expiration = DateTime.UtcNow.AddMinutes(_jwtOptions.DurationInMinutes);
 
             var tokenDescriptor = new SecurityTokenDescriptor
             {
@@ -170,8 +160,8 @@ namespace EmployeeManagement.API.Services
                     new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
                 }),
                 Expires = expiration,
-                Issuer = issuer,
-                Audience = audience,
+                Issuer = _jwtOptions.Issuer,
+                Audience = _jwtOptions.Audience,
                 SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(keyBytes), SecurityAlgorithms.HmacSha256Signature)
             };
 
