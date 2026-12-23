@@ -17,5 +17,8 @@ namespace EmployeeManagement.API.DTOs
         public DateTime JoiningDate { get; init; }
         public string? PhoneNumber { get; init; }
         public string? Address { get; init; }
+
+        // ── Optimistic concurrency token (Base64 in JSON) ────────────────────
+        public byte[]? RowVersion { get; init; }
     }
 }

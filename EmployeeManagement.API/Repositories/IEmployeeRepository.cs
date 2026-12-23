@@ -33,5 +33,10 @@ namespace EmployeeManagement.API.Repositories
         /// Returns a single tracked employee entity by ID (for Update/Delete operations).
         /// </summary>
         Task<Employee?> GetTrackedByIdAsync(int id, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Sets the expected RowVersion original value for optimistic concurrency checks.
+        /// </summary>
+        void SetOriginalRowVersion(Employee employee, byte[] rowVersion);
     }
 }

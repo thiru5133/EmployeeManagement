@@ -34,5 +34,11 @@ namespace EmployeeManagement.API.DTOs
 
         [StringLength(300, ErrorMessage = "Address must not exceed 300 characters")]
         public string? Address { get; init; }
+
+        /// <summary>
+        /// Optional optimistic concurrency token (Base64 in JSON).
+        /// When provided, stale updates trigger a 409 Conflict response.
+        /// </summary>
+        public byte[]? RowVersion { get; init; }
     }
 }

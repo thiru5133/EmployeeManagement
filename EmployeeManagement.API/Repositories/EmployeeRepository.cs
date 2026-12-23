@@ -99,5 +99,11 @@ namespace EmployeeManagement.API.Repositories
                 .Include(e => e.Details)
                 .FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
         }
+
+        // ── CONCURRENCY ──────────────────────────────────────────────────────────
+        public void SetOriginalRowVersion(Employee employee, byte[] rowVersion)
+        {
+            _context.Entry(employee).Property(e => e.RowVersion).OriginalValue = rowVersion;
+        }
     }
 }
