@@ -15,19 +15,19 @@ namespace EmployeeManagement.API.Services
             _logger = logger;
         }
 
-        public async Task<IEnumerable<DepartmentResponseDto>> GetAllAsync()
+        public async Task<IEnumerable<DepartmentResponseDto>> GetAllAsync(CancellationToken cancellationToken = default)
         {
             _logger.LogInformation("Fetching departments with eager-loaded employees.");
 
-            var departments = await _repository.GetAllAsync();
+            var departments = await _repository.GetAllAsync(cancellationToken);
             return departments.Select(MapToDto);
         }
 
-        public async Task<DepartmentResponseDto?> GetByIdAsync(int id)
+        public async Task<DepartmentResponseDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
         {
             _logger.LogInformation("Fetching department with ID {Id}.", id);
 
-            var department = await _repository.GetByIdAsync(id);
+            var department = await _repository.GetByIdAsync(id, cancellationToken);
             if (department is null)
             {
                 _logger.LogWarning("Department with ID {Id} was NOT found.", id);
@@ -37,7 +37,7 @@ namespace EmployeeManagement.API.Services
             return MapToDto(department);
         }
 
-        public async Task<DepartmentResponseDto> CreateAsync(CreateDepartmentDto dto)
+        public async Task<DepartmentResponseDto> CreateAsync(CreateDepartmentDto dto, CancellationToken cancellationToken = default)
         {
             _logger.LogInformation("Creating department: {Name}.", dto.Name);
 
@@ -47,7 +47,7 @@ namespace EmployeeManagement.API.Services
                 Description = dto.Description
             };
 
-            var created = await _repository.AddAsync(department);
+            var created = await _repository.AddAsync(department, cancellationToken);
             return MapToDto(created);
         }
 

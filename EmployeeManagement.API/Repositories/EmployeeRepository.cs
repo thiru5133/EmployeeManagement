@@ -7,10 +7,6 @@ namespace EmployeeManagement.API.Repositories
 {
     /// <summary>
     /// EF Core implementation of IEmployeeRepository.
-    ///
-    /// Day 10 — Table split update:
-    ///   All queries now Include(e => e.Details) so the extended information
-    ///   from EmployeeDetails is loaded alongside the core Employee row.
     /// </summary>
     public class EmployeeRepository : IEmployeeRepository
     {
@@ -22,17 +18,17 @@ namespace EmployeeManagement.API.Repositories
         }
 
         // ── GET ALL ──────────────────────────────────────────────────────────────
-        public async Task<IEnumerable<Employee>> GetAllAsync()
+        public async Task<IEnumerable<Employee>> GetAllAsync(CancellationToken cancellationToken = default)
         {
             return await _context.Employees
                 .Include(e => e.DepartmentEntity) // Eager-load department
                 .Include(e => e.Details)           // Eager-load extended details
                 .AsNoTracking()
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
         }
 
         // ── GET PAGED ────────────────────────────────────────────────────────────
-        public async Task<PagedResult<Employee>> GetPagedAsync(EmployeeQueryParameters parameters)
+        public async Task<PagedResult<Employee>> GetPagedAsync(EmployeeQueryParameters parameters, CancellationToken cancellationToken = default)
         {
             var query = _context.Employees
                 .Include(e => e.DepartmentEntity)
@@ -54,7 +50,7 @@ namespace EmployeeManagement.API.Repositories
             }
 
             // 2. Count total matching records before pagination
-            var totalCount = await query.CountAsync();
+            var totalCount = await query.CountAsync(cancellationToken);
 
             // 3. Sorting
             query = parameters.SortBy?.ToLowerInvariant() switch
@@ -69,7 +65,7 @@ namespace EmployeeManagement.API.Repositories
             var items = await query
                 .Skip((parameters.Page - 1) * parameters.PageSize)
                 .Take(parameters.PageSize)
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
 
             return new PagedResult<Employee>
             {
@@ -81,50 +77,47 @@ namespace EmployeeManagement.API.Repositories
         }
 
         // ── GET BY ID ────────────────────────────────────────────────────────────
-        public async Task<Employee?> GetByIdAsync(int id)
+        public async Task<Employee?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
         {
             return await _context.Employees
                 .Include(e => e.Details)
                 .AsNoTracking()
-                .FirstOrDefaultAsync(e => e.Id == id);
+                .FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
         }
 
         // ── ADD ──────────────────────────────────────────────────────────────────
-        public async Task<Employee> AddAsync(Employee employee)
+        public async Task<Employee> AddAsync(Employee employee, CancellationToken cancellationToken = default)
         {
             _context.Employees.Add(employee);
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(cancellationToken);
             return employee;    // EF populates the generated Id after SaveChanges
         }
 
         // ── UPDATE ───────────────────────────────────────────────────────────────
-        public async Task UpdateAsync(Employee employee)
+        public async Task UpdateAsync(Employee employee, CancellationToken cancellationToken = default)
         {
-            // The entity is already tracked by EF Core (fetched via FindAsync in
-            // the service); calling SaveChanges persists all property changes.
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(cancellationToken);
         }
 
         // ── DELETE ───────────────────────────────────────────────────────────────
-        public async Task DeleteAsync(Employee employee)
+        public async Task DeleteAsync(Employee employee, CancellationToken cancellationToken = default)
         {
             _context.Employees.Remove(employee);
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(cancellationToken);
         }
 
         // ── EXISTS ───────────────────────────────────────────────────────────────
-        public async Task<bool> ExistsAsync(int id)
+        public async Task<bool> ExistsAsync(int id, CancellationToken cancellationToken = default)
         {
-            return await _context.Employees.AnyAsync(e => e.Id == id);
+            return await _context.Employees.AnyAsync(e => e.Id == id, cancellationToken);
         }
 
         // ── GET TRACKED ──────────────────────────────────────────────────────────
-        public async Task<Employee?> GetTrackedByIdAsync(int id)
+        public async Task<Employee?> GetTrackedByIdAsync(int id, CancellationToken cancellationToken = default)
         {
-            // Include Details so the navigation is tracked — required for update.
             return await _context.Employees
                 .Include(e => e.Details)
-                .FirstOrDefaultAsync(e => e.Id == id);
+                .FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
         }
     }
 }
