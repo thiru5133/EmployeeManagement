@@ -31,8 +31,12 @@ namespace EmployeeManagement.Tests
             Name       = "Thiru",
             Email      = "thiru@gmail.com",
             Department = "IT",
-            Salary     = 45000,
-            JoiningDate = new DateTime(2024, 1, 15)
+            Details    = new EmployeeDetails
+            {
+                EmployeeId  = id,
+                Salary      = 45000,
+                JoiningDate = new DateTime(2024, 1, 15)
+            }
         };
 
         private static EmployeeResponseDto SampleDto(int id = 1) => new()
@@ -134,6 +138,8 @@ namespace EmployeeManagement.Tests
             Assert.Equal(1, result!.Id);
             Assert.Equal("Thiru", result.Name);
             Assert.Equal("thiru@gmail.com", result.Email);
+            Assert.Equal(45000, result.Salary);
+            Assert.Equal(new DateTime(2024, 1, 15), result.JoiningDate);
         }
 
         [Fact]
@@ -172,8 +178,12 @@ namespace EmployeeManagement.Tests
                 Name       = dto.Name,
                 Email      = dto.Email,
                 Department = dto.Department,
-                Salary     = dto.Salary,
-                JoiningDate = dto.JoiningDate
+                Details    = new EmployeeDetails
+                {
+                    EmployeeId  = 5,
+                    Salary      = dto.Salary,
+                    JoiningDate = dto.JoiningDate
+                }
             };
 
             var repo = Substitute.For<IEmployeeRepository>();
@@ -187,6 +197,8 @@ namespace EmployeeManagement.Tests
             // Assert
             Assert.Equal(5, result.Id);
             Assert.Equal("Kavitha", result.Name);
+            Assert.Equal(60000, result.Salary);
+            Assert.Equal(dto.JoiningDate, result.JoiningDate);
             await repo.Received(1).AddAsync(Arg.Any<Employee>());
         }
 

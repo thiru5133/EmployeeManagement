@@ -1,29 +1,23 @@
-using EmployeeManagement.API.Data;
 using EmployeeManagement.API.DTOs;
-using EmployeeManagement.API.Models;
+using EmployeeManagement.API.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace EmployeeManagement.API.Controllers
 {
     /// <summary>
-    /// Day 9 — Department Controller demonstrating Entity Framework Core relationships:
-    ///   - One-to-Many relationship (1 Department has many Employees)
-    ///   - Eager loading using .Include(d => d.Employees)
-    ///   - Tracking vs AsNoTracking for read queries
+    /// Department API Controller — delegates all work to IDepartmentService.
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
     [Produces("application/json")]
     public class DepartmentController : ControllerBase
     {
-        private readonly AppDbContext _context;
-        private readonly ILogger<DepartmentController> _logger;
+        private readonly IDepartmentService _departmentService;
 
-        public DepartmentController(AppDbContext context, ILogger<DepartmentController> logger)
+        public DepartmentController(IDepartmentService departmentService)
         {
-            _context = context;
-            _logger = logger;
+            _departmentService = departmentService;
         }
 
         // GET: api/department
@@ -31,32 +25,8 @@ namespace EmployeeManagement.API.Controllers
         [ProducesResponseType(typeof(IEnumerable<DepartmentResponseDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IEnumerable<DepartmentResponseDto>>> GetDepartments()
         {
-            _logger.LogInformation("Fetching departments with eager-loaded employees.");
-
-            var departments = await _context.Departments
-                .Include(d => d.Employees)             // Eager loading relationship
-                    .ThenInclude(e => e.Details)        // Also load extended details
-                .AsNoTracking()                        // Read-only query optimization
-                .ToListAsync();
-
-            var dtos = departments.Select(d => new DepartmentResponseDto
-            {
-                Id            = d.Id,
-                Name          = d.Name,
-                Description   = d.Description,
-                EmployeeCount = d.Employees.Count,
-                Employees     = d.Employees.Select(e => new EmployeeResponseDto
-                {
-                    Id          = e.Id,
-                    Name        = e.Name,
-                    Email       = e.Email,
-                    Department  = e.Department,
-                    Salary      = e.Details?.Salary ?? 0,
-                    JoiningDate = e.Details?.JoiningDate ?? default
-                })
-            });
-
-            return Ok(dtos);
+            var departments = await _departmentService.GetAllAsync();
+            return Ok(departments);
         }
 
         // GET: api/department/1
@@ -65,57 +35,26 @@ namespace EmployeeManagement.API.Controllers
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<DepartmentResponseDto>> GetDepartmentById(int id)
         {
-            var dept = await _context.Departments
-                .Include(d => d.Employees)
-                    .ThenInclude(e => e.Details)
-                .AsNoTracking()
-                .FirstOrDefaultAsync(d => d.Id == id);
+            var dept = await _departmentService.GetByIdAsync(id);
 
             if (dept == null)
                 return NotFound(new { message = $"Department with ID {id} was not found." });
 
-            return Ok(new DepartmentResponseDto
-            {
-                Id            = dept.Id,
-                Name          = dept.Name,
-                Description   = dept.Description,
-                EmployeeCount = dept.Employees.Count,
-                Employees     = dept.Employees.Select(e => new EmployeeResponseDto
-                {
-                    Id          = e.Id,
-                    Name        = e.Name,
-                    Email       = e.Email,
-                    Department  = e.Department,
-                    Salary      = e.Details?.Salary ?? 0,
-                    JoiningDate = e.Details?.JoiningDate ?? default
-                })
-            });
+            return Ok(dept);
         }
 
         // POST: api/department
         [HttpPost]
+        [Authorize(Roles = "Admin")]
         [ProducesResponseType(typeof(DepartmentResponseDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
         public async Task<ActionResult<DepartmentResponseDto>> CreateDepartment([FromBody] CreateDepartmentDto dto)
         {
-            var dept = new Department
-            {
-                Name = dto.Name,
-                Description = dto.Description
-            };
+            var response = await _departmentService.CreateAsync(dto);
 
-            _context.Departments.Add(dept);
-            await _context.SaveChangesAsync();
-
-            var response = new DepartmentResponseDto
-            {
-                Id = dept.Id,
-                Name = dept.Name,
-                Description = dept.Description,
-                EmployeeCount = 0
-            };
-
-            return CreatedAtAction(nameof(GetDepartmentById), new { id = dept.Id }, response);
+            return CreatedAtAction(nameof(GetDepartmentById), new { id = response.Id }, response);
         }
     }
 }

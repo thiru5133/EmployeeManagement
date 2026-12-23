@@ -35,11 +35,19 @@ builder.Services.AddScoped<IEmployeeService, EmployeeService>();
 // Day 8: Register the Repository (Scoped)
 builder.Services.AddScoped<IEmployeeRepository, EmployeeRepository>();
 
+// Department layered architecture (Scoped)
+builder.Services.AddScoped<IDepartmentRepository, DepartmentRepository>();
+builder.Services.AddScoped<IDepartmentService, DepartmentService>();
+
 // Day 10: Register Auth Service (Scoped)
 builder.Services.AddScoped<IAuthService, AuthService>();
 
 // Day 10: JWT Authentication & Authorization Configuration
-var jwtKey = builder.Configuration["Jwt:Key"] ?? "Week2TrainingSuperSecretKeyForJwtTokenGeneration2026!";
+var jwtKey = builder.Configuration["Jwt:Key"];
+if (string.IsNullOrWhiteSpace(jwtKey))
+{
+    throw new InvalidOperationException("JWT signing key 'Jwt:Key' is not configured. Set it via dotnet user-secrets or environment variables.");
+}
 var keyBytes = Encoding.UTF8.GetBytes(jwtKey);
 
 builder.Services.AddAuthentication(options =>
