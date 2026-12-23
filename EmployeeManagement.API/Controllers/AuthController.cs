@@ -1,6 +1,7 @@
 using EmployeeManagement.API.DTOs;
 using EmployeeManagement.API.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace EmployeeManagement.API.Controllers
 {
@@ -9,6 +10,7 @@ namespace EmployeeManagement.API.Controllers
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
+    [EnableRateLimiting("auth")]
     [Produces("application/json")]
     public class AuthController : ControllerBase
     {

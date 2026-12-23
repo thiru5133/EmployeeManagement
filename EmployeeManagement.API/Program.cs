@@ -1,10 +1,14 @@
 using System.Text;
+using System.Threading.RateLimiting;
 using EmployeeManagement.API.Data;
+using EmployeeManagement.API.HealthChecks;
 using EmployeeManagement.API.Middleware;
 using EmployeeManagement.API.Options;
 using EmployeeManagement.API.Repositories;
 using EmployeeManagement.API.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -83,6 +87,41 @@ builder.Services
 
 builder.Services.AddAuthorization();
 
+// Phase 2 (Task 13): In-memory cache (used by DepartmentService)
+builder.Services.AddMemoryCache();
+
+// Phase 2 (Task 11): Health Checks (liveness + SQL Server readiness)
+builder.Services.AddHealthChecks()
+    .AddCheck<DatabaseHealthCheck>("sqlserver", tags: ["ready"]);
+
+// Phase 2 (Task 10): Built-in Rate Limiting (global + stricter auth policy)
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    // General API limiter: 100 requests per minute per client IP
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 100,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
+    // Stricter policy for login/register endpoints: 10 requests per minute per client IP
+    options.AddPolicy("auth", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+});
+
 // Swagger with JWT Support
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -120,8 +159,11 @@ var app = builder.Build();
 // Order matters! Each middleware wraps the next.
 // Think of it as an onion — request goes in from outside, response comes back out.
 
+// Phase 2 (Task 12): Correlation ID — must run FIRST so all logs & errors share the same ID
+app.UseMiddleware<CorrelationIdMiddleware>();
+
 // Day 8: Global Exception Handling middleware — catches ALL unhandled exceptions
-// and returns RFC 7807 ProblemDetails JSON. Must be FIRST so it wraps everything.
+// and returns RFC 7807 ProblemDetails JSON.
 app.UseMiddleware<GlobalExceptionMiddleware>();
 
 // Day 7: Custom logging middleware — logs request & response metadata safely
@@ -141,9 +183,39 @@ if (!app.Environment.IsDevelopment())
 
 app.UseCors("AllowAll");
 
+// Phase 2 (Task 10): Rate limiting (after CORS so 429 includes CORS headers)
+app.UseRateLimiter();
+
 // Day 10: Authentication MUST come before Authorization!
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Phase 2 (Task 11): Health check probes (exempt from rate limiting)
+app.MapHealthChecks("/health", new HealthCheckOptions
+{
+    Predicate = _ => false
+}).DisableRateLimiting();
+
+app.MapHealthChecks("/health/ready", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ready"),
+    ResponseWriter = async (context, report) =>
+    {
+        context.Response.ContentType = "application/json";
+        await context.Response.WriteAsJsonAsync(new
+        {
+            status = report.Status.ToString(),
+            totalDurationMs = report.TotalDuration.TotalMilliseconds,
+            checks = report.Entries.Select(entry => new
+            {
+                name = entry.Key,
+                status = entry.Value.Status.ToString(),
+                description = entry.Value.Description,
+                durationMs = entry.Value.Duration.TotalMilliseconds
+            })
+        });
+    }
+}).DisableRateLimiting();
 
 app.MapControllers();
 
