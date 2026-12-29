@@ -31,11 +31,23 @@ namespace EmployeeManagement.API.Repositories
                 .FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
         }
 
+        public async Task<Department?> GetTrackedByIdAsync(int id, CancellationToken cancellationToken = default)
+        {
+            return await _context.Departments
+                .FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
+        }
+
         public async Task<Department> AddAsync(Department department, CancellationToken cancellationToken = default)
         {
             _context.Departments.Add(department);
             await _context.SaveChangesAsync(cancellationToken);
             return department;
+        }
+
+        public async Task DeleteAsync(Department department, CancellationToken cancellationToken = default)
+        {
+            _context.Departments.Remove(department);
+            await _context.SaveChangesAsync(cancellationToken);
         }
     }
 }
