@@ -1,5 +1,7 @@
 using System.Text;
 using System.Threading.RateLimiting;
+using Azure.Identity;
+using Azure.Storage.Blobs;
 using EmployeeManagement.API.Data;
 using EmployeeManagement.API.HealthChecks;
 using EmployeeManagement.API.Middleware;
@@ -52,6 +54,31 @@ builder.Services.AddScoped<IDepartmentService, DepartmentService>();
 
 // Day 10: Register Auth Service (Scoped)
 builder.Services.AddScoped<IAuthService, AuthService>();
+
+// Phase 6: Azure Blob Storage (passwordless via Managed Identity / DefaultAzureCredential)
+builder.Services
+    .AddOptions<BlobStorageOptions>()
+    .Bind(builder.Configuration.GetSection(BlobStorageOptions.SectionName));
+
+builder.Services.AddSingleton<IBlobStorageService>(sp =>
+{
+    var options = sp.GetRequiredService<IOptions<BlobStorageOptions>>();
+    var logger = sp.GetRequiredService<ILogger<BlobStorageService>>();
+    var storage = options.Value;
+
+    BlobServiceClient? client = null;
+    if (!string.IsNullOrWhiteSpace(storage.ConnectionString))
+    {
+        client = new BlobServiceClient(storage.ConnectionString);
+    }
+    else if (!string.IsNullOrWhiteSpace(storage.AccountName))
+    {
+        var blobEndpoint = new Uri($"https://{storage.AccountName}.blob.core.windows.net");
+        client = new BlobServiceClient(blobEndpoint, new DefaultAzureCredential());
+    }
+
+    return new BlobStorageService(options, logger, client);
+});
 
 // Task 7: Strongly-typed JWT Options with Data Annotations validation on startup
 builder.Services
@@ -159,6 +186,18 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 var app = builder.Build();
+
+// Auto-apply EF Core migrations on startup in Development (or when Database:AutoMigrate=true).
+// In multi-replica production, prefer CI/CD migration bundles or idempotent SQL scripts.
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Database:AutoMigrate"))
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    if (db.Database.IsRelational())
+    {
+        await db.Database.MigrateAsync();
+    }
+}
 
 // ─── Middleware Pipeline ─────────────────────────────────────────────────────
 // Order matters! Each middleware wraps the next.

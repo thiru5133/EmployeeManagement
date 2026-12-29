@@ -22,8 +22,10 @@ namespace EmployeeManagement.Tests
     {
         // ── Helpers ─────────────────────────────────────────────────────────────
 
-        private static EmployeeController CreateController(IEmployeeService service)
-            => new(service);
+        private static EmployeeController CreateController(
+            IEmployeeService service,
+            IBlobStorageService? blobStorageService = null)
+            => new(service, blobStorageService ?? Substitute.For<IBlobStorageService>());
 
         private static EmployeeResponseDto SampleEmployee(int id = 1) => new()
         {
@@ -292,6 +294,57 @@ namespace EmployeeManagement.Tests
 
             // Assert
             await service.Received(1).GetAllAsync(cts.Token);
+        }
+
+        [Fact]
+        public async Task UploadAvatar_WhenEmployeeNotFound_Returns404()
+        {
+            var service = Substitute.For<IEmployeeService>();
+            service.GetByIdAsync(99, Arg.Any<CancellationToken>()).ReturnsNull();
+            var blobService = Substitute.For<IBlobStorageService>();
+            var controller = CreateController(service, blobService);
+
+            var file = new Microsoft.AspNetCore.Http.FormFile(new MemoryStream([1, 2, 3]), 0, 3, "file", "a.png")
+            {
+                Headers = new Microsoft.AspNetCore.Http.HeaderDictionary(),
+                ContentType = "image/png"
+            };
+
+            var result = await controller.UploadAvatar(99, file);
+
+            Assert.IsType<NotFoundObjectResult>(result.Result);
+            await blobService.DidNotReceiveWithAnyArgs().UploadEmployeeAvatarAsync(default, default!, default!, default, default);
+        }
+
+        [Fact]
+        public async Task GetAvatar_WhenFound_ReturnsFileStreamResult()
+        {
+            var service = Substitute.For<IEmployeeService>();
+            var blobService = Substitute.For<IBlobStorageService>();
+            blobService.DownloadEmployeeAvatarAsync(1, Arg.Any<CancellationToken>())
+                .Returns(new AvatarDownloadResult(new MemoryStream([1, 2, 3]), "image/png", "avatar.png"));
+
+            var controller = CreateController(service, blobService);
+
+            var result = await controller.GetAvatar(1);
+
+            var fileResult = Assert.IsType<FileStreamResult>(result);
+            Assert.Equal("image/png", fileResult.ContentType);
+            Assert.Equal("avatar.png", fileResult.FileDownloadName);
+        }
+
+        [Fact]
+        public async Task DeleteAvatar_WhenFound_Returns204()
+        {
+            var service = Substitute.For<IEmployeeService>();
+            var blobService = Substitute.For<IBlobStorageService>();
+            blobService.DeleteEmployeeAvatarAsync(1, Arg.Any<CancellationToken>()).Returns(true);
+
+            var controller = CreateController(service, blobService);
+
+            var result = await controller.DeleteAvatar(1);
+
+            Assert.IsType<NoContentResult>(result);
         }
     }
 }

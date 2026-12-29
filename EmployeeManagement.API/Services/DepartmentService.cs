@@ -76,6 +76,25 @@ namespace EmployeeManagement.API.Services
             return MapToDto(created);
         }
 
+        public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
+        {
+            _logger.LogInformation("Deleting department with ID {Id}.", id);
+
+            var department = await _repository.GetTrackedByIdAsync(id, cancellationToken);
+            if (department is null)
+            {
+                _logger.LogWarning("Delete failed — department {Id} not found.", id);
+                return false;
+            }
+
+            // Employee.DepartmentId uses DeleteBehavior.SetNull, so employees stay intact.
+            await _repository.DeleteAsync(department, cancellationToken);
+            _cache.Remove(AllDepartmentsCacheKey);
+
+            _logger.LogInformation("Department {Id} deleted successfully.", id);
+            return true;
+        }
+
         private static DepartmentResponseDto MapToDto(Department d) => new()
         {
             Id            = d.Id,

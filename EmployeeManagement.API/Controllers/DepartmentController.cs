@@ -56,5 +56,22 @@ namespace EmployeeManagement.API.Controllers
 
             return CreatedAtAction(nameof(GetDepartmentById), new { id = response.Id }, response);
         }
+
+        // DELETE: api/department/1
+        [HttpDelete("{id:int}")]
+        [Authorize(Roles = "Admin")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> DeleteDepartment(int id, CancellationToken cancellationToken = default)
+        {
+            var deleted = await _departmentService.DeleteAsync(id, cancellationToken);
+
+            if (!deleted)
+                return NotFound(new { message = $"Department with ID {id} was not found." });
+
+            return NoContent();
+        }
     }
 }

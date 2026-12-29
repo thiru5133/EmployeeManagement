@@ -6,6 +6,8 @@ namespace EmployeeManagement.API.Repositories
     {
         Task<IEnumerable<Department>> GetAllAsync(CancellationToken cancellationToken = default);
         Task<Department?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
+        Task<Department?> GetTrackedByIdAsync(int id, CancellationToken cancellationToken = default);
         Task<Department> AddAsync(Department department, CancellationToken cancellationToken = default);
+        Task DeleteAsync(Department department, CancellationToken cancellationToken = default);
     }
 }

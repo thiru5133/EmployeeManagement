@@ -63,5 +63,40 @@ namespace EmployeeManagement.Tests
             // Assert — repository should be queried twice (initial + after cache invalidation)
             await repo.Received(2).GetAllAsync(Arg.Any<CancellationToken>());
         }
+
+        [Fact]
+        public async Task DeleteAsync_WhenFound_DeletesAndInvalidatesCache()
+        {
+            using var cache = new MemoryCache(new MemoryCacheOptions());
+            var dept = new Department { Id = 1, Name = "Engineering", Description = "Eng" };
+            var repo = Substitute.For<IDepartmentRepository>();
+            repo.GetAllAsync(Arg.Any<CancellationToken>()).Returns(new List<Department> { dept });
+            repo.GetTrackedByIdAsync(1, Arg.Any<CancellationToken>()).Returns(dept);
+
+            var service = CreateService(repo, cache);
+
+            await service.GetAllAsync();
+            var deleted = await service.DeleteAsync(1);
+            await service.GetAllAsync();
+
+            Assert.True(deleted);
+            await repo.Received(1).DeleteAsync(dept, Arg.Any<CancellationToken>());
+            await repo.Received(2).GetAllAsync(Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
+        public async Task DeleteAsync_WhenNotFound_ReturnsFalse()
+        {
+            using var cache = new MemoryCache(new MemoryCacheOptions());
+            var repo = Substitute.For<IDepartmentRepository>();
+            repo.GetTrackedByIdAsync(999, Arg.Any<CancellationToken>()).Returns((Department?)null);
+
+            var service = CreateService(repo, cache);
+
+            var deleted = await service.DeleteAsync(999);
+
+            Assert.False(deleted);
+            await repo.DidNotReceive().DeleteAsync(Arg.Any<Department>(), Arg.Any<CancellationToken>());
+        }
     }
 }
