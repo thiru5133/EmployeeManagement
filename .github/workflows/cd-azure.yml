@@ -1,26 +1,58 @@
-name: CD (Azure Container Apps)
+name: CD (Deploy to Azure Dev)
 
-# Manual trigger until Azure OIDC secrets & resources are provisioned in Phase 6.
-# Required GitHub Actions secrets:
+# Automatically builds, tests, pushes to ACR, and deploys to Azure Container Apps
+# whenever code is pushed (or merged) to main.
+#
+# Required GitHub Actions secrets (Settings → Secrets and variables → Actions → Secrets):
 #   AZURE_CLIENT_ID        - Federated identity App Registration client ID
 #   AZURE_TENANT_ID        - Microsoft Entra tenant ID
 #   AZURE_SUBSCRIPTION_ID  - Target Azure subscription ID
-# Required GitHub Actions variables:
-#   ACR_NAME               - Azure Container Registry name (without .azurecr.io)
-#   AZURE_RESOURCE_GROUP   - Target resource group name
-#   CONTAINER_APP_NAME     - Azure Container App name
+#
+# Required GitHub Actions variables (Settings → Secrets and variables → Actions → Variables):
+#   ACR_NAME               - empapiacrfgdxhkct
+#   AZURE_RESOURCE_GROUP   - rg-employeemanagement-dev
+#   CONTAINER_APP_NAME     - empapi-api-dev
 on:
+  push:
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
   id-token: write
   contents: read
 
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
 jobs:
-  deploy:
-    name: Build, Push to ACR & Deploy
+  build-and-test:
+    name: Build & Test
     runs-on: ubuntu-latest
-    environment: production
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore EmployeeManagement.slnx
+
+      - name: Build (Release)
+        run: dotnet build EmployeeManagement.slnx -c Release --no-restore
+
+      - name: Run unit tests
+        run: dotnet test EmployeeManagement.Tests/EmployeeManagement.Tests.csproj -c Release --no-build
+
+  deploy-dev:
+    name: Build, Push to ACR & Deploy to Dev
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    environment: dev
 
     steps:
       - name: Checkout repository
@@ -33,17 +65,50 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Build & push image to Azure Container Registry
+      # Note: uses docker build/push on the GitHub runner instead of `az acr build`
+      # because Azure Free Trial subscriptions disable ACR Tasks.
+      - name: Build & push Docker image to ACR
+        env:
+          ACR_NAME: ${{ vars.ACR_NAME }}
+          IMAGE_TAG: ${{ github.sha }}
         run: |
-          IMAGE="${{ vars.ACR_NAME }}.azurecr.io/employeemanagement-api:${{ github.sha }}"
-          az acr login --name "${{ vars.ACR_NAME }}"
+          IMAGE="${ACR_NAME}.azurecr.io/employeemanagement-api:${IMAGE_TAG}"
+          az acr login --name "$ACR_NAME"
           docker build -f EmployeeManagement.API/Dockerfile -t "$IMAGE" .
           docker push "$IMAGE"
 
       - name: Deploy new revision to Azure Container Apps
+        env:
+          ACR_NAME: ${{ vars.ACR_NAME }}
+          RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          CONTAINER_APP_NAME: ${{ vars.CONTAINER_APP_NAME }}
+          IMAGE_TAG: ${{ github.sha }}
         run: |
-          IMAGE="${{ vars.ACR_NAME }}.azurecr.io/employeemanagement-api:${{ github.sha }}"
+          IMAGE="${ACR_NAME}.azurecr.io/employeemanagement-api:${IMAGE_TAG}"
           az containerapp update \
-            --name "${{ vars.CONTAINER_APP_NAME }}" \
-            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --name "$CONTAINER_APP_NAME" \
+            --resource-group "$RESOURCE_GROUP" \
             --image "$IMAGE"
+
+      - name: Post-deploy smoke test (/health & /health/ready)
+        env:
+          RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          CONTAINER_APP_NAME: ${{ vars.CONTAINER_APP_NAME }}
+        run: |
+          FQDN=$(az containerapp show \
+            --name "$CONTAINER_APP_NAME" \
+            --resource-group "$RESOURCE_GROUP" \
+            --query "properties.configuration.ingress.fqdn" \
+            -o tsv)
+          echo "Checking https://${FQDN}/health/ready ..."
+          for i in $(seq 1 12); do
+            STATUS=$(curl -sS -o /dev/null -w "%{http_code}" "https://${FQDN}/health/ready" || true)
+            echo "Attempt $i: HTTP $STATUS"
+            if [ "$STATUS" = "200" ]; then
+              echo "Deployment is healthy!"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Readiness check failed after 120 seconds."
+          exit 1
