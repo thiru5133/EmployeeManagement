@@ -160,6 +160,18 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
+// Auto-apply EF Core migrations on startup in Development (or when Database:AutoMigrate=true).
+// In multi-replica production, prefer CI/CD migration bundles or idempotent SQL scripts.
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Database:AutoMigrate"))
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    if (db.Database.IsRelational())
+    {
+        await db.Database.MigrateAsync();
+    }
+}
+
 // ─── Middleware Pipeline ─────────────────────────────────────────────────────
 // Order matters! Each middleware wraps the next.
 // Think of it as an onion — request goes in from outside, response comes back out.
